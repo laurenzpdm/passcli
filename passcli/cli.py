@@ -77,12 +77,14 @@ def cmd_add(args):
     username = args.username or input("Benutzername: ")
     if args.generate:
         password = generate_password(args.length)
-        print(f"Generiertes Passwort: {password}")
+        if not args.quiet:
+            print(f"Generiertes Passwort: {password}")
     else:
         password = getpass.getpass("Passwort (leer lassen zum Generieren): ")
         if not password:
             password = generate_password(args.length)
-            print(f"Generiertes Passwort: {password}")
+            if not args.quiet:
+                print(f"Generiertes Passwort: {password}")
     url = args.url if args.url is not None else input("URL (optional): ")
     notes = args.notes if args.notes is not None else input("Notizen (optional): ")
 
@@ -432,6 +434,10 @@ def build_parser():
     p_add.add_argument("--notes")
     p_add.add_argument("--generate", "-g", action="store_true", help="Passwort automatisch generieren")
     p_add.add_argument("--length", type=int, default=20)
+    p_add.add_argument(
+        "--quiet", "-q", action="store_true",
+        help="Generiertes Passwort nicht ausgeben (für Agenten/Skripte, die es nicht sehen sollen)",
+    )
     p_add.set_defaults(func=cmd_add)
 
     p_get = sub.add_parser("get", help="Eintrag anzeigen")

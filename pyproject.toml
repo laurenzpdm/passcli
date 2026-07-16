@@ -1,18 +1,23 @@
 [project]
 name = "passcli"
 version = "1.0.0"
-description = "Einfacher, verschlüsselter Passwort-Manager als CLI mit Apple-Passwörter-Import"
+description = "Encrypted local password manager CLI, built for AI agents, with Apple Passwords import"
 requires-python = ">=3.9"
 dependencies = [
     "cryptography>=41.0.0",
 ]
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.0.0"]
+
 [project.scripts]
 passcli = "passcli.cli:main"
+passcli-mcp = "passcli_mcp.server:main"
+passcli-policy = "passcli_mcp.policy:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["passcli"]
+packages = ["passcli", "passcli_mcp"]
