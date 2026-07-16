@@ -1,0 +1,18 @@
+[project]
+name = "passcli"
+version = "1.0.0"
+description = "Einfacher, verschlüsselter Passwort-Manager als CLI mit Apple-Passwörter-Import"
+requires-python = ">=3.9"
+dependencies = [
+    "cryptography>=41.0.0",
+]
+
+[project.scripts]
+passcli = "passcli.cli:main"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["passcli"]
