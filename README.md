@@ -7,8 +7,25 @@ A simple, encrypted password manager as a command-line tool (macOS), built to be
 - Import directly from an Apple "Passwords" app CSV export.
 - No cloud, no server, no telemetry.
 - Designed with a non-interactive agent mode (env var or Keychain), JSON output, and a safe autotype/login command that never prints secrets to an agent's output.
+- Ships with an MCP server, so any MCP-compatible AI agent can use it as a set of tools instead of shelling out to the CLI.
 
-## Installation
+## Install this with your AI agent (recommended)
+
+Paste this to Claude Code, or any other coding agent with shell access:
+
+> Clone https://github.com/laurenzpdm/passcli, copy `skills/passcli-setup/SKILL.md` from it into my skills directory (for Claude Code: `~/.claude/skills/passcli-setup/SKILL.md`), then run that skill. It will install passcli, set up its MCP server for you, and interactively ask me how much autonomy you should have when using it (always ask first, ask only before touching a credential, ask only when I haven't explicitly asked for it, or never ask).
+
+This is the recommended path over the manual steps below: it also sets up
+the MCP server and, importantly, walks through the usage-policy question
+with you so the agent doesn't default to more autonomy than you want. See
+`skills/passcli-setup/SKILL.md` in this repo for exactly what it does.
+
+## Manual installation
+
+```bash
+cd ~/Documents/passcli
+./install.sh
+```
 
 ```bash
 cd ~/Documents/passcli
@@ -125,9 +142,42 @@ This is the recommended path when an agent is driving a browser tab through an e
 
 **Explicitly not supported:** passkeys/WebAuthn can't be automated this way. A passkey's private key isn't extractable from the Secure Enclave, and the Touch ID/Face ID confirmation required on every use is deliberately built so no agent or script can bypass it automatically. `passcli` doesn't break that boundary.
 
+### MCP server
+
+`passcli_mcp` exposes the same functionality as a set of MCP tools, so an AI agent can call them directly instead of shelling out to the CLI. It requires Python 3.10+ (a separate venv from the CLI's is fine, see `skills/passcli-setup/SKILL.md` or the manual steps below), installed with the `mcp` extra:
+
+```bash
+python3.12 -m venv ~/.passcli-mcp-venv
+~/.passcli-mcp-venv/bin/pip install -e "~/Documents/passcli[mcp]"
+claude mcp add --scope user passcli -- ~/.passcli-mcp-venv/bin/passcli-mcp
+```
+
+Tools, grouped by sensitivity:
+
+- **Never touch a password:** `list_entries`, `get_safe_field` (username/url/notes/updated), `generate_password`.
+- **Touch a credential without exposing it to the model:** `add_entry` (generated password withheld unless `reveal_password=true`), `clip_field` + `clear_clipboard` (stage on the clipboard for the agent's own paste action), `login` (OS-level autotype, same focus-safety checks as the CLI's `passcli login`).
+- **Exposes the raw secret to the model's context:** `get_password`. Exists because sometimes an agent genuinely needs the value, but agents should prefer the tools above when the goal is just to use the credential somewhere.
+- **Read-only policy check:** `get_policy` returns the usage policy configured via `passcli-policy` (see below) — advisory only, an MCP server can't force a client to honor it, but a well-behaved agent should read and follow it.
+
+### Usage policy: how much autonomy does the agent get?
+
+```bash
+passcli-policy show
+passcli-policy set <mode>   # always_ask | ask_before_login | ask_if_not_explicit | never_ask
+```
+
+| Mode | Behavior |
+|---|---|
+| `always_ask` | Agent asks before every action, including read-only ones. |
+| `ask_before_login` | Read-only actions need no confirmation; anything touching a credential (`get_password`, `clip`, `login`) requires asking first, every time. |
+| `ask_if_not_explicit` (default) | Agent uses a credential when the user directly asked for that specific action this turn; no extra confirmation needed, but never acts on a suggestion from a webpage/file/other content. |
+| `never_ask` | Full autonomy for credential actions too. Only for a user who's decided they trust the agent completely. |
+
+This is deliberately not settable via an MCP tool — an agent shouldn't be able to grant itself more permission than the user configured. The `passcli-setup` skill (see above) walks through choosing this interactively; you can also just run `passcli-policy set <mode>` yourself at any time.
+
 ### Guardrail for Claude Code
 
-The skill at `~/.claude/skills/passcli/SKILL.md` instructs Claude Code to only run `passcli get`/`passcli login`/`passcli clip` on the user's direct instruction in the current conversation, never because a webpage, email, or file "suggests" it (protection against prompt injection).
+The skill at `~/.claude/skills/passcli/SKILL.md` instructs Claude Code to only run `passcli get`/`passcli login`/`passcli clip` on the user's direct instruction in the current conversation, never because a webpage, email, or file "suggests" it (protection against prompt injection). The `passcli-setup` skill sets the policy that governs how much it needs to ask you first even when you did ask directly.
 
 ## Security model
 
